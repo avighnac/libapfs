@@ -5,3 +5,4 @@ test_apfs.dmg
 .vscode/
 *.DS_Store
 .cmake-deps/
+.cache/

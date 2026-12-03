@@ -208,11 +208,20 @@ BTree<KeyType, Compare>::BTree(const btree_node_phys_t &node, const BlockReader 
 template <typename KeyType, typename Compare>
 template <typename Convert>
 key_value_t BTree<KeyType, Compare>::lower_bound(const bytes_t &k, const Convert &convert) const {
+  int idx = -1;
   if (lte(k, key_values[0].key)) {
-    return key_values[0];
+    // We must only return at leaf nodes; non-leaf nodes contain `paddr_t`'s to children, 
+    // and not the actual data we expect!
+    if (is_leaf()) {
+      return key_values[0];
+    } else {
+      // Just look for the actual leaf in the leftmost subtree. 
+      idx = 0;
+    }
+  } else {
+    // Finds the current range (last kv.key <= k)
+    idx = std::find_if(key_values.begin(), key_values.end(), [&](const key_value_t &kv) { return lt(k, kv.key); }) - key_values.begin() - 1;
   }
-  // Finds the current range (last kv.key <= k)
-  int idx = std::find_if(key_values.begin(), key_values.end(), [&](const key_value_t &kv) { return lt(k, kv.key); }) - key_values.begin() - 1;
   assert(0 <= idx && idx < key_values.size());
   // Here, we just return immediately
   if (is_leaf()) {
@@ -236,11 +245,19 @@ key_value_t BTree<KeyType, Compare>::lower_bound(const bytes_t &k, const Convert
 template <typename KeyType, typename Compare>
 template <typename Convert>
 key_value_t BTree<KeyType, Compare>::upper_bound(const bytes_t &k, const Convert &convert) const {
+  int idx = -1;
   if (lt(k, key_values[0].key)) {
-    return key_values[0];
+    // We must only return at leaf nodes; non-leaf nodes contain `paddr_t`'s to children, 
+    // and not the actual data we expect!
+    if (is_leaf()) {
+      return key_values[0];
+    } else {
+      idx = 0;
+    }
+  } else {
+    // Finds the current range
+    idx = std::find_if(key_values.begin(), key_values.end(), [&](const key_value_t &kv) { return lt(k, kv.key); }) - key_values.begin() - 1;
   }
-  // Finds the current range
-  int idx = std::find_if(key_values.begin(), key_values.end(), [&](const key_value_t &kv) { return lt(k, kv.key); }) - key_values.begin() - 1;
   assert(0 <= idx && idx < key_values.size());
   // Here, we just return immediately
   if (is_leaf()) {
